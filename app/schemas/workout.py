@@ -16,6 +16,10 @@ class WorkoutBase(BaseModel):
 class WorkoutCreate(WorkoutBase):
     user_id: int
 
+class WorkoutCreateWithExercises(WorkoutCreate):
+    strength_exercises: List["StrengthExerciseNestedCreate"] = []
+    cardio_activities: List["CardioActivityNestedCreate"] = []
+
 class WorkoutUpdate(BaseModel):
     workout_datetime: Optional[datetime] = None
     workout_type: Optional[WorkoutType] = None
@@ -46,7 +50,8 @@ class StrengthExerciseBase(BaseModel):
 
 
 class StrengthExerciseCreate(StrengthExerciseBase):
-    workout_id: int
+    # workout_id comes from the URL path; optional in body for compatibility
+    workout_id: Optional[int] = None
 
 
 class StrengthExerciseUpdate(BaseModel):
@@ -82,7 +87,8 @@ class CardioActivityBase(BaseModel):
 
 
 class CardioActivityCreate(CardioActivityBase):
-    workout_id: int
+    # workout_id comes from the URL path; optional in body for compatibility
+    workout_id: Optional[int] = None
 
 
 class CardioActivityUpdate(BaseModel):
@@ -103,6 +109,30 @@ class CardioActivityResponse(CardioActivityBase):
 
     # ✅ Pydantic v2 config
     model_config = ConfigDict(from_attributes=True)
+
+# ==================== Nested Create Schemas ====================
+
+class StrengthExerciseNestedCreate(BaseModel):
+    exercise_name: str
+    sets: Optional[int] = Field(None, ge=0)
+    reps: Optional[int] = Field(None, ge=0)
+    weight_kg: Optional[float] = Field(None, ge=0)
+    rpe: Optional[int] = Field(None, ge=1, le=10)
+    notes: Optional[str] = None
+    order_index: int = 0
+
+class CardioActivityNestedCreate(BaseModel):
+    activity_type: str
+    distance_km: Optional[float] = Field(None, ge=0)
+    duration_minutes: Optional[int] = Field(None, ge=0)
+    avg_pace_min_per_km: Optional[float] = Field(None, ge=0)
+    avg_heart_rate: Optional[int] = Field(None, ge=0, le=250)
+    max_heart_rate: Optional[int] = Field(None, ge=0, le=250)
+    calories_burned: Optional[float] = Field(None, ge=0)
+    notes: Optional[str] = None
+
+# Resolve forward references for WorkoutCreateWithExercises
+WorkoutCreateWithExercises.model_rebuild()
 
 # ==================== Workout Media Schemas ====================
 

@@ -6,10 +6,14 @@ Initialize database with default tenants
 Run this once after database creation
 """
 
+import logging
+
 from sqlalchemy.orm import Session
 from app.db.session import SessionLocal, engine
 from app.db.base import Base
 from app.models import Tenant
+
+logger = logging.getLogger(__name__)
 
 
 def init_db():
@@ -39,12 +43,12 @@ def init_db():
                 db.add(tenant)
             
             db.commit()
-            print("✅ Database initialized with default tenants")
+            logger.info("Database initialized with default tenants")
         else:
-            print("ℹ️  Database already has tenants, skipping seed")
+            logger.info("Database already has tenants, skipping seed")
             
     except Exception as e:
-        print(f"❌ Error initializing database: {e}")
+        logger.error("Error initializing database: %s", e)
         db.rollback()
     finally:
         db.close()

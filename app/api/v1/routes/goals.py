@@ -5,11 +5,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from fastapi import Query
 from typing import Optional
+from datetime import datetime, timezone
 from app.db.session import get_db
 from app.api.deps import get_current_user, PaginationParams
 from app.schemas import (
     GoalCreate, GoalUpdate, GoalResponse, GoalWithMilestonesResponse,
-    GoalMilestoneCreate, GoalMilestoneResponse
+    GoalMilestoneCreate, GoalMilestoneUpdate, GoalMilestoneResponse
 )
 from app.models import User, Goal, GoalMilestone
 from app.api.responses import ResponseModel, PaginatedResponse
@@ -44,7 +45,7 @@ async def create_goal(
     )
 
 
-@router.get("", response_model=PaginatedResponse[GoalResponse])
+@router.get("", response_model=PaginatedResponse[GoalWithMilestonesResponse])
 async def list_goals(
     pagination: PaginationParams = Depends(),
     status: Optional[str] = Query(None),
@@ -69,7 +70,7 @@ async def list_goals(
 
     return PaginatedResponse(
         success=True,
-        data=[GoalResponse.model_validate(goal) for goal in goals],  # MUST be list
+        data=[GoalWithMilestonesResponse.model_validate(goal) for goal in goals],  # MUST be list
         message="Goals retrieved successfully",
         page=pagination.page,
         page_size=pagination.page_size,
@@ -188,4 +189,52 @@ async def add_milestone(
         success=True,
         data=milestone,
         message="Milestone added successfully"
+    )
+
+
+@router.put("/{goal_id}/milestones/{milestone_id}", response_model=ResponseModel[GoalMilestoneResponse])
+async def update_milestone(
+    goal_id: int,
+    milestone_id: int,
+    milestone_data: GoalMilestoneUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Update a milestone (e.g. mark as achieved)
+    """
+    goal = db.query(Goal).filter(Goal.id == goal_id).first()
+
+    if not goal:
+        raise HTTPException(status_code=404, detail="Goal not found")
+
+    if goal.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    milestone = db.query(GoalMilestone).filter(
+        GoalMilestone.id == milestone_id,
+        GoalMilestone.goal_id == goal_id
+    ).first()
+
+    if not milestone:
+        raise HTTPException(status_code=404, detail="Milestone not found")
+
+    update_data = milestone_data.dict(exclude_unset=True)
+
+    if 'achieved' in update_data:
+        if update_data['achieved'] and not milestone.achieved:
+            milestone.achieved_at = datetime.now(timezone.utc)
+        elif not update_data['achieved']:
+            milestone.achieved_at = None
+
+    for field, value in update_data.items():
+        setattr(milestone, field, value)
+
+    db.commit()
+    db.refresh(milestone)
+
+    return ResponseModel(
+        success=True,
+        data=milestone,
+        message="Milestone updated successfully"
     )

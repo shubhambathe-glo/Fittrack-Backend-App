@@ -9,8 +9,9 @@ from app.db.session import get_db
 from app.api.deps import get_current_user, PaginationParams
 from app.schemas.workout import (
     WorkoutCreate, WorkoutUpdate, WorkoutResponse, WorkoutWithExercisesResponse,
-    StrengthExerciseCreate, StrengthExerciseResponse,
-    CardioActivityCreate, CardioActivityResponse
+    WorkoutCreateWithExercises,
+    StrengthExerciseCreate, StrengthExerciseResponse, StrengthExerciseUpdate,
+    CardioActivityCreate, CardioActivityResponse, CardioActivityUpdate
 )
 from app.models import User, Workout, StrengthExercise, CardioActivity
 from app.api.responses import ResponseModel, PaginatedResponse
@@ -20,18 +21,33 @@ router = APIRouter(prefix="/workouts", tags=["Workouts"])
 
 @router.post("", response_model=ResponseModel[WorkoutResponse])
 async def create_workout(
-    workout_data: WorkoutCreate,
+    workout_data: WorkoutCreateWithExercises,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
-    Create a new workout
+    Create a new workout with optional nested exercises and activities
     """
     # Tenant isolation: Ensure workout is created for current user
     if workout_data.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Cannot create workout for other users")
     
-    workout = Workout(**workout_data.dict())
+    # Exclude nested lists — they are persisted via relationships below
+    workout_fields = workout_data.dict(exclude={"strength_exercises", "cardio_activities"})
+    workout = Workout(**workout_fields)
+    
+    # Attach nested strength exercises
+    for exercise in workout_data.strength_exercises:
+        workout.strength_exercises.append(
+            StrengthExercise(**exercise.dict())
+        )
+    
+    # Attach nested cardio activities
+    for activity in workout_data.cardio_activities:
+        workout.cardio_activities.append(
+            CardioActivity(**activity.dict())
+        )
+    
     db.add(workout)
     db.commit()
     db.refresh(workout)
@@ -193,6 +209,7 @@ async def add_strength_exercise(
         raise HTTPException(status_code=403, detail="Access denied")
     
     exercise = StrengthExercise(**exercise_data.dict())
+    exercise.workout_id = workout_id  # path is authoritative
     db.add(exercise)
     db.commit()
     db.refresh(exercise)
@@ -224,6 +241,7 @@ async def add_cardio_activity(
         raise HTTPException(status_code=403, detail="Access denied")
     
     activity = CardioActivity(**activity_data.dict())
+    activity.workout_id = workout_id  # path is authoritative
     db.add(activity)
     db.commit()
     db.refresh(activity)
@@ -232,4 +250,150 @@ async def add_cardio_activity(
         success=True,
         data=activity,
         message="Cardio activity added successfully"
+    )
+
+
+@router.put("/{workout_id}/strength-exercises/{exercise_id}", response_model=ResponseModel[StrengthExerciseResponse])
+async def update_strength_exercise(
+    workout_id: int,
+    exercise_id: int,
+    exercise_data: StrengthExerciseUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Update a strength exercise belonging to a workout
+    """
+    workout = db.query(Workout).filter(Workout.id == workout_id).first()
+    
+    if not workout:
+        raise HTTPException(status_code=404, detail="Workout not found")
+    
+    # Tenant isolation check
+    if workout.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    exercise = db.query(StrengthExercise).filter(StrengthExercise.id == exercise_id).first()
+    
+    if not exercise or exercise.workout_id != workout_id:
+        raise HTTPException(status_code=404, detail="Strength exercise not found")
+    
+    update_data = exercise_data.dict(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(exercise, field, value)
+    
+    db.commit()
+    db.refresh(exercise)
+    
+    return ResponseModel(
+        success=True,
+        data=exercise,
+        message="Strength exercise updated successfully"
+    )
+
+
+@router.delete("/{workout_id}/strength-exercises/{exercise_id}", response_model=ResponseModel[None])
+async def delete_strength_exercise(
+    workout_id: int,
+    exercise_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Delete a strength exercise from a workout
+    """
+    workout = db.query(Workout).filter(Workout.id == workout_id).first()
+    
+    if not workout:
+        raise HTTPException(status_code=404, detail="Workout not found")
+    
+    # Tenant isolation check
+    if workout.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    exercise = db.query(StrengthExercise).filter(StrengthExercise.id == exercise_id).first()
+    
+    if not exercise or exercise.workout_id != workout_id:
+        raise HTTPException(status_code=404, detail="Strength exercise not found")
+    
+    db.delete(exercise)
+    db.commit()
+    
+    return ResponseModel(
+        success=True,
+        data=None,
+        message="Strength exercise deleted successfully"
+    )
+
+
+@router.put("/{workout_id}/cardio-activities/{activity_id}", response_model=ResponseModel[CardioActivityResponse])
+async def update_cardio_activity(
+    workout_id: int,
+    activity_id: int,
+    activity_data: CardioActivityUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Update a cardio activity belonging to a workout
+    """
+    workout = db.query(Workout).filter(Workout.id == workout_id).first()
+    
+    if not workout:
+        raise HTTPException(status_code=404, detail="Workout not found")
+    
+    # Tenant isolation check
+    if workout.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    activity = db.query(CardioActivity).filter(CardioActivity.id == activity_id).first()
+    
+    if not activity or activity.workout_id != workout_id:
+        raise HTTPException(status_code=404, detail="Cardio activity not found")
+    
+    update_data = activity_data.dict(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(activity, field, value)
+    
+    db.commit()
+    db.refresh(activity)
+    
+    return ResponseModel(
+        success=True,
+        data=activity,
+        message="Cardio activity updated successfully"
+    )
+
+
+@router.delete("/{workout_id}/cardio-activities/{activity_id}", response_model=ResponseModel[None])
+async def delete_cardio_activity(
+    workout_id: int,
+    activity_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Delete a cardio activity from a workout
+    """
+    workout = db.query(Workout).filter(Workout.id == workout_id).first()
+    
+    if not workout:
+        raise HTTPException(status_code=404, detail="Workout not found")
+    
+    # Tenant isolation check
+    if workout.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    activity = db.query(CardioActivity).filter(CardioActivity.id == activity_id).first()
+    
+    if not activity or activity.workout_id != workout_id:
+        raise HTTPException(status_code=404, detail="Cardio activity not found")
+    
+    db.delete(activity)
+    db.commit()
+    
+    return ResponseModel(
+        success=True,
+        data=None,
+        message="Cardio activity deleted successfully"
     )
