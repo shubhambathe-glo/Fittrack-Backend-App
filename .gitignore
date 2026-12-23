@@ -55,6 +55,8 @@ share/
 *.seed
 *.sqlite3
 *.db
+*.db-shm
+*.db-wal
 
 # ======================
 # Testing & coverage
