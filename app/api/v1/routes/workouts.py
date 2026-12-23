@@ -15,6 +15,7 @@ from app.schemas.workout import (
 )
 from app.models import User, Workout, StrengthExercise, CardioActivity
 from app.api.responses import ResponseModel, PaginatedResponse
+from app.services.goal_progress import trigger_goal_progress_recalc
 
 router = APIRouter(prefix="/workouts", tags=["Workouts"])
 
@@ -51,6 +52,9 @@ async def create_workout(
     db.add(workout)
     db.commit()
     db.refresh(workout)
+    
+    # Automated goal progress: recalc after commit (failure-isolated)
+    trigger_goal_progress_recalc(db, current_user.id)
     
     return ResponseModel(
         success=True,
@@ -154,6 +158,9 @@ async def update_workout(
     db.commit()
     db.refresh(workout)
     
+    # Automated goal progress: recalc after commit (failure-isolated)
+    trigger_goal_progress_recalc(db, current_user.id)
+    
     return ResponseModel(
         success=True,
         data=workout,
@@ -181,6 +188,9 @@ async def delete_workout(
     
     db.delete(workout)
     db.commit()
+    
+    # Automated goal progress: recalc after commit (failure-isolated)
+    trigger_goal_progress_recalc(db, current_user.id)
     
     return ResponseModel(
         success=True,
@@ -214,6 +224,9 @@ async def add_strength_exercise(
     db.commit()
     db.refresh(exercise)
     
+    # Automated goal progress: recalc after commit (failure-isolated)
+    trigger_goal_progress_recalc(db, current_user.id)
+    
     return ResponseModel(
         success=True,
         data=exercise,
@@ -245,6 +258,9 @@ async def add_cardio_activity(
     db.add(activity)
     db.commit()
     db.refresh(activity)
+    
+    # Automated goal progress: recalc after commit (failure-isolated)
+    trigger_goal_progress_recalc(db, current_user.id)
     
     return ResponseModel(
         success=True,
@@ -285,6 +301,9 @@ async def update_strength_exercise(
     db.commit()
     db.refresh(exercise)
     
+    # Automated goal progress: recalc after commit (failure-isolated)
+    trigger_goal_progress_recalc(db, current_user.id)
+    
     return ResponseModel(
         success=True,
         data=exercise,
@@ -318,6 +337,9 @@ async def delete_strength_exercise(
     
     db.delete(exercise)
     db.commit()
+    
+    # Automated goal progress: recalc after commit (failure-isolated)
+    trigger_goal_progress_recalc(db, current_user.id)
     
     return ResponseModel(
         success=True,
@@ -358,6 +380,9 @@ async def update_cardio_activity(
     db.commit()
     db.refresh(activity)
     
+    # Automated goal progress: recalc after commit (failure-isolated)
+    trigger_goal_progress_recalc(db, current_user.id)
+    
     return ResponseModel(
         success=True,
         data=activity,
@@ -391,6 +416,9 @@ async def delete_cardio_activity(
     
     db.delete(activity)
     db.commit()
+    
+    # Automated goal progress: recalc after commit (failure-isolated)
+    trigger_goal_progress_recalc(db, current_user.id)
     
     return ResponseModel(
         success=True,

@@ -34,10 +34,14 @@ from app.models.workout_management.template_exercise import TemplateExercise
 # ==================== Goal Models ====================
 from app.models.goals.goal import Goal
 from app.models.goals.goal_milestone import GoalMilestone
+from app.models.goals.goal_progress_point import GoalProgressPoint
 
 # ==================== Measurement Models ====================
 from app.models.goals.body_measurement import BodyMeasurement
 from app.models.goals.personal_record import PersonalRecord
+
+# ==================== Notification Models ====================
+from app.models.notifications.notification import Notification
 
 # ==================== Audit Models ====================
 from app.models.audit.audit_log import AuditLog
@@ -67,10 +71,14 @@ __all__ = [
     # Goal
     "Goal",
     "GoalMilestone",
+    "GoalProgressPoint",
     
     # Measurement
     "BodyMeasurement",
     "PersonalRecord",
+    
+    # Notification
+    "Notification",
     
     # Audit
     "AuditLog",

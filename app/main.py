@@ -10,7 +10,7 @@ import time
 import logging
 
 from app.core.config import settings
-from app.api.v1.routes import admin, auth, users, workouts, goals, measurements, tenants
+from app.api.v1.routes import admin, auth, users, workouts, goals, measurements, tenants, notifications
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -166,6 +166,9 @@ app.include_router(goals.router, prefix=settings.API_V1_PREFIX)
 
 # Measurement routes
 app.include_router(measurements.router, prefix=settings.API_V1_PREFIX)
+
+# Notification routes
+app.include_router(notifications.router, prefix=settings.API_V1_PREFIX)
 
 # Tenant routes (admin only)
 app.include_router(tenants.router, prefix=settings.API_V1_PREFIX)

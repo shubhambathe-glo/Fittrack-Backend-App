@@ -29,3 +29,4 @@ class User(Base):
     templates = relationship("WorkoutTemplate", back_populates="user")
     personal_records = relationship("PersonalRecord", back_populates="user")
     audit_logs = relationship("AuditLog", back_populates="user")
+    notifications = relationship("Notification", back_populates="user")
