@@ -10,6 +10,7 @@ from app.api.deps import get_current_user, PaginationParams
 from app.schemas.measurement import BodyMeasurementCreate, BodyMeasurementResponse
 from app.models import User, BodyMeasurement
 from app.api.responses import ResponseModel, PaginatedResponse
+from app.services.goal_progress import trigger_goal_progress_recalc
 
 router = APIRouter(prefix="/measurements", tags=["Body Measurements"])
 
@@ -30,6 +31,9 @@ async def create_measurement(
     db.add(measurement)
     db.commit()
     db.refresh(measurement)
+    
+    # Automated goal progress: recalc after commit (failure-isolated)
+    trigger_goal_progress_recalc(db, current_user.id)
     
     return ResponseModel(
         success=True,

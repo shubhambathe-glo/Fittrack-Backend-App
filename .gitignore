@@ -106,3 +106,8 @@ Thumbs.db
 # FastAPI + uvicorn
 # ======================
 uvicorn.log
+
+# ======================
+# Coda agent workspace
+# ======================
+.coda/

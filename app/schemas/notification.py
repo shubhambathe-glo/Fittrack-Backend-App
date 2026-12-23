@@ -25,3 +25,18 @@ class NotificationPreferenceResponse(NotificationPreferenceBase):
 
     # ✅ Pydantic v2 config
     model_config = ConfigDict(from_attributes=True)
+
+# ==================== In-App Notification Schemas ====================
+
+class NotificationResponse(BaseModel):
+    id: int
+    user_id: int
+    type: str  # "milestone_achieved" | "goal_completed"
+    title: str
+    message: str
+    related_goal_id: Optional[int] = None
+    related_milestone_id: Optional[int] = None
+    read: bool
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)

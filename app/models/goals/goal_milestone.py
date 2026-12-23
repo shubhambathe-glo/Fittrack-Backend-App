@@ -16,6 +16,7 @@ class GoalMilestone(Base):
     target_date = Column(Date)
     achieved = Column(Boolean, default=False)
     achieved_at = Column(DateTime(timezone=True))
+    achieved_by = Column(String)  # "manual" | "auto" | NULL (not achieved)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
